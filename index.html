@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>RC SuperXX 遠端查看</title>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: #000;
+    color: #f2f2f2;
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+    padding: 20px 16px calc(28px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 {
+    margin: 4px 0 2px;
+    text-align: center;
+    font-size: clamp(28px, 8vw, 40px);
+    font-weight: 800;
+    letter-spacing: .02em;
+    color: #ff2ee6;
+    text-shadow: 0 0 18px rgba(255, 46, 230, .45);
+  }
+  .sub { text-align: center; color: #9a9a9a; font-size: 15px; margin: 0 0 18px; }
+  .card {
+    background: #141414;
+    border: 1px solid #2a2a2a;
+    border-radius: 16px;
+    padding: 18px;
+    margin: 0 0 14px;
+  }
+  label { display: block; font-size: 16px; font-weight: 700; color: #cfcfcf; margin: 0 0 8px; }
+  label + .field, .field + label { margin-top: 0; }
+  .field { position: relative; margin-bottom: 16px; }
+  input {
+    width: 100%;
+    min-height: 54px;
+    padding: 13px 14px;
+    font-size: 19px;
+    color: #fff;
+    background: #0a0a0a;
+    border: 1.5px solid #3a3a3a;
+    border-radius: 10px;
+    outline: none;
+  }
+  input:focus { border-color: #ff2ee6; }
+  input::placeholder { color: #666; font-size: 16px; }
+  .field.has-toggle input { padding-right: 76px; }
+  .toggle {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    min-width: 62px; min-height: 42px;
+    background: #262626; color: #ddd; border: 0; border-radius: 8px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .hint { color: #8a8a8a; font-size: 14px; margin: -8px 0 16px; line-height: 1.5; }
+  .btn-row { display: flex; gap: 10px; }
+  button.primary {
+    flex: 1; min-height: 56px;
+    background: #f5a623; color: #1a1200; border: 0; border-radius: 12px;
+    font-size: 20px; font-weight: 800; cursor: pointer;
+  }
+  button.primary:active { background: #d98e12; }
+  button.ghost {
+    min-height: 56px; padding: 0 20px;
+    background: #262626; color: #eee; border: 1px solid #3a3a3a; border-radius: 12px;
+    font-size: 17px; font-weight: 700; cursor: pointer;
+  }
+  button.ghost[hidden] { display: none; }
+  .status {
+    display: flex; align-items: center; gap: 9px;
+    margin-top: 16px; font-size: 16px; color: #bdbdbd; line-height: 1.5;
+  }
+  .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #555; }
+  .dot.wait { background: #f5a623; }
+  .dot.live { background: #2ecc71; box-shadow: 0 0 10px rgba(46, 204, 113, .8); }
+  .dot.bad { background: #e74c3c; }
+  .warn {
+    display: none;
+    margin-top: 14px; padding: 13px 14px;
+    background: rgba(245, 166, 35, .12);
+    border: 1px solid #f5a623; border-radius: 10px;
+    color: #ffd58a; font-size: 16px; line-height: 1.6;
+  }
+  .warn.show { display: block; }
+
+  #data { opacity: .45; transition: opacity .3s; }
+  #data.live { opacity: 1; }
+  #data.stale { opacity: .6; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .grid .card { margin: 0; padding: 16px 14px; text-align: center; }
+  .cap { color: #9a9a9a; font-size: 16px; font-weight: 700; letter-spacing: .04em; }
+  .big {
+    font-size: clamp(34px, 10vw, 48px); font-weight: 800; line-height: 1.15;
+    font-variant-numeric: tabular-nums; margin-top: 4px; white-space: nowrap;
+  }
+  .big .unit { font-size: .45em; color: #9a9a9a; font-weight: 700; }
+  .amp { font-size: 22px; font-weight: 700; color: #d8d8d8; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .amp .unit { font-size: .65em; color: #9a9a9a; }
+  #v24wrap .big { color: #4dc9ff; }
+  #v12wrap .big { color: #ffd23e; }
+
+  .sys-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 14px; border-radius: 999px;
+    background: #222; border: 1px solid #3a3a3a;
+    font-size: 17px; font-weight: 700;
+  }
+  .pill .k { color: #9a9a9a; font-weight: 600; }
+  .pill.on { border-color: #2ecc71; color: #7ee2a8; }
+  .pill.off { color: #bdbdbd; }
+  .rpm-row { display: flex; align-items: baseline; justify-content: space-between; margin-top: 14px; }
+  .rpm-row .cap { font-size: 17px; }
+  .rpm { font-size: clamp(38px, 11vw, 54px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .rpm .unit { font-size: .38em; color: #9a9a9a; font-weight: 700; }
+
+  .bar-row { margin-top: 18px; }
+  .bar-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+  .bar-head .name { font-size: 17px; font-weight: 700; color: #cfcfcf; }
+  .bar-head .val { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .bar-head .val .unit { font-size: .6em; color: #9a9a9a; }
+  .track { height: 16px; background: #262626; border-radius: 8px; overflow: hidden; }
+  .fill { height: 100%; width: 0%; border-radius: 8px; transition: width .35s ease; }
+  #fill-opening { background: #ffd23e; }
+  #fill-output { background: #2ecc71; }
+  #fill-regen { background: #4dc9ff; }
+
+  .updated { text-align: center; color: #8a8a8a; font-size: 15px; margin: 2px 0 18px; font-variant-numeric: tabular-nums; }
+  .help h2 { font-size: 18px; margin: 0 0 10px; color: #eee; }
+  .help ol { margin: 0; padding-left: 24px; color: #bdbdbd; font-size: 16px; line-height: 1.75; }
+  .help b { color: #fff; }
+  .help .note { color: #8a8a8a; font-size: 15px; line-height: 1.65; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) { .fill, #data { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>RC SuperXX 遠端查看</h1>
+  <p class="sub">唯讀即時狀態 · 每 2 秒更新</p>
+
+  <form class="card" id="conn-form" autocomplete="off">
+    <label for="token">遠端代碼</label>
+    <div class="field">
+      <input id="token" type="text" placeholder="輸入管理頁顯示的遠端代碼"
+             autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off">
+    </div>
+    <label for="pass">遠端查看密碼</label>
+    <div class="field has-toggle">
+      <input id="pass" type="password" placeholder="輸入遠端查看密碼"
+             autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password">
+      <button type="button" class="toggle" id="toggle-pass" aria-label="顯示密碼">顯示</button>
+    </div>
+    <p class="hint">密碼照原樣輸入，含符號不要漏。按「連線查看」後，代碼和密碼欄位會自動全部清空；代碼和密碼都不會存在手機上，每次打開都要重新輸入。</p>
+    <div class="btn-row">
+      <button type="submit" class="primary" id="go">連線查看</button>
+      <button type="button" class="ghost" id="stop" hidden>中斷</button>
+    </div>
+    <div class="status"><span class="dot" id="dot"></span><span id="msg">尚未連線</span></div>
+    <div class="warn" id="warn" role="alert"></div>
+  </form>
+
+  <div id="data" aria-live="off">
+    <div class="grid">
+      <div class="card" id="v24wrap">
+        <div class="cap">24V 大電池</div>
+        <div class="big"><span id="v24">--</span> <span class="unit">V</span></div>
+        <div class="amp"><span id="i24">--</span> <span class="unit">A</span></div>
+      </div>
+      <div class="card" id="v12wrap">
+        <div class="cap">12V 小電瓶</div>
+        <div class="big"><span id="v12">--</span> <span class="unit">V</span></div>
+        <div class="amp"><span id="i12">--</span> <span class="unit">A</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sys-top">
+        <span class="pill"><span class="k">狀態</span><span id="state">--</span></span>
+        <span class="pill off" id="driver-pill"><span class="k">驅動器</span><span id="driver">--</span></span>
+      </div>
+      <div class="rpm-row">
+        <span class="cap">轉速 RPM</span>
+        <span class="rpm"><span id="rpm">--</span> <span class="unit">rpm</span></span>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-head"><span class="name">把手開度</span>
+          <span class="val"><span id="opening">--</span><span class="unit"> %</span></span></div>
+        <div class="track"><div class="fill" id="fill-opening"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-head"><span class="name">輸出動力</span>
+          <span class="val"><span id="output">--</span><span class="unit"> %</span></span></div>
+        <div class="track"><div class="fill" id="fill-output"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-head"><span class="name">回充力度</span>
+          <span class="val"><span id="regen">--</span><span class="unit"> %</span></span></div>
+        <div class="track"><div class="fill" id="fill-regen"></div></div>
+      </div>
+    </div>
+    <p class="updated" id="updated">上次更新：--</p>
+  </div>
+
+  <section class="card help">
+    <h2>第一次使用：先在本地開啟遠端</h2>
+    <ol>
+      <li>手機連上 <b>RC SuperXX-7E57</b>，開 <b>192.168.3.1</b> 登入管理頁。</li>
+      <li>到「遠端查看」區填<b>家中 WiFi</b> 名稱與密碼，勾「開啟遠端查看」後儲存。</li>
+      <li>記下管理頁顯示的<b>遠端代碼</b>，狀態變「已連線，傳送中」就是成功。</li>
+      <li>回到這一頁，用 <b>4G 或家中 WiFi</b>（不要連 ESP32 熱點），輸入代碼與密碼連線。</li>
+    </ol>
+    <p class="note">遠端查看預設保持關閉，需要測試時才開；測完回管理頁取消勾選儲存，就會立刻斷線關閉。這一頁只能看，不能改任何設定。</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var tokenEl = $('token'), passEl = $('pass'), msgEl = $('msg'), dotEl = $('dot'),
+      warnEl = $('warn'), dataEl = $('data'), goBtn = $('go'), stopBtn = $('stop'),
+      updatedEl = $('updated');
+
+  var ws = null;
+  var topic = '';
+  var savedCode = '';   // 送出後只留在記憶體變數，欄位立刻清空
+  var savedPass = '';
+  var connectedAt = 0;   // 訂閱成功（已連上雲端）的時間
+  var lastDataAt = 0;    // 最後收到一筆數據的時間
+  var active = false;    // 使用者已按連線且未中斷
+  var cloudConnected = false;
+  var reconnectTimer = null, pingTimer = null, connectTimer = null;
+  var rxBuffer = new Uint8Array(0);
+  var generation = 0;    // 讓舊連線的回呼失效
+  var currentFail = null;
+
+  function fnv1a(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h.toString(16).padStart(8, '0');
+  }
+
+  function setStatus(text, kind) {
+    msgEl.textContent = text;
+    dotEl.className = 'dot' + (kind ? ' ' + kind : '');
+  }
+  function showWarn(text) { warnEl.textContent = text; warnEl.className = 'warn show'; }
+  function hideWarn() { warnEl.textContent = ''; warnEl.className = 'warn'; }
+
+  function num(v) { var n = Number(v); return isFinite(n) ? n : null; }
+  function fmt(v, digits) { var n = num(v); return n === null ? '--' : n.toFixed(digits); }
+  function fmtPct(v) {
+    var n = num(v); if (n === null) return '--';
+    return (Math.round(n * 10) / 10).toString();
+  }
+  function setBar(fillId, v) {
+    var n = num(v);
+    var pct = n === null ? 0 : Math.max(0, Math.min(100, n));
+    $(fillId).style.width = pct + '%';
+  }
+
+  function render(d) {
+    $('v24').textContent = fmt(d.v24, 2);
+    $('i24').textContent = fmt(d.i24, 2);
+    $('v12').textContent = fmt(d.v12, 2);
+    $('i12').textContent = fmt(d.i12, 2);
+    $('state').textContent = (d.state === undefined || d.state === null || d.state === '') ? '--' : String(d.state);
+    var on = !!d.driver;
+    $('driver').textContent = on ? '已接合' : '未接合';
+    $('driver-pill').className = 'pill ' + (on ? 'on' : 'off');
+    var rpm = num(d.rpm);
+    $('rpm').textContent = rpm === null ? '--' : String(Math.round(rpm));
+    $('opening').textContent = fmtPct(d.opening);
+    $('output').textContent = fmtPct(d.output);
+    $('regen').textContent = fmtPct(d.regen);
+    setBar('fill-opening', d.opening);
+    setBar('fill-output', d.output);
+    setBar('fill-regen', d.regen);
+  }
+
+  $('toggle-pass').addEventListener('click', function () {
+    var show = passEl.type === 'password';
+    passEl.type = show ? 'text' : 'password';
+    this.textContent = show ? '隱藏' : '顯示';
+    this.setAttribute('aria-label', show ? '隱藏密碼' : '顯示密碼');
+    passEl.focus();
+  });
+
+  /* ---- 內嵌最小 MQTT 3.1.1 client（WebSocket）----
+     不載入任何外部程式庫，分享版頁面也能直接連線。 */
+  function encodeRemainingLength(len) {
+    var out = [];
+    do {
+      var b = len % 128;
+      len = Math.floor(len / 128);
+      if (len > 0) b |= 0x80;
+      out.push(b);
+    } while (len > 0);
+    return out;
+  }
+  function encodeString(s) {
+    var bytes = new TextEncoder().encode(s);
+    var out = [(bytes.length >> 8) & 0xff, bytes.length & 0xff];
+    for (var i = 0; i < bytes.length; i++) out.push(bytes[i]);
+    return out;
+  }
+  function buildPacket(headerByte, body) {
+    return new Uint8Array([headerByte].concat(encodeRemainingLength(body.length), body));
+  }
+  function buildConnect(clientId) {
+    // 協定名 MQTT、版本 4、clean session、keepalive 60 秒
+    var body = encodeString('MQTT').concat([4, 0x02, 0, 60], encodeString(clientId));
+    return buildPacket(0x10, body);
+  }
+  function buildSubscribe(t) {
+    var body = [0, 1].concat(encodeString(t), [0]); // packet id 1、QoS 0
+    return buildPacket(0x82, body);
+  }
+  function sendBytes(bytes) {
+    if (ws && ws.readyState === 1) {
+      try { ws.send(bytes); } catch (e) { if (currentFail) currentFail('送出資料失敗'); }
+    }
+  }
+  function startPing() {
+    if (pingTimer) clearInterval(pingTimer);
+    pingTimer = setInterval(function () {
+      sendBytes(new Uint8Array([0xc0, 0x00])); // PINGREQ
+    }, 25000);
+  }
+  function clearConnTimers() {
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+  }
+
+  function handlePacket(type, flags, body) {
+    if (type === 2) { // CONNACK
+      if (body.length < 2) { if (currentFail) currentFail('雲端回應格式錯誤'); return; }
+      if (body[1] !== 0) { if (currentFail) currentFail('雲端拒絕連線，代碼 ' + body[1]); return; }
+      startPing();
+      sendBytes(buildSubscribe(topic));
+    } else if (type === 9) { // SUBACK
+      if (body.length >= 3 && body[2] === 0x80) {
+        if (currentFail) currentFail('訂閱被雲端拒絕');
+        return;
+      }
+      if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+      cloudConnected = true;
+      connectedAt = Date.now();
+      if (lastDataAt) setStatus('已收到數據，即時更新中（每 2 秒）', 'live');
+      else setStatus('已連上雲端，等待數據…', 'wait');
+    } else if (type === 3) { // PUBLISH
+      if (body.length < 2) return;
+      var topicLen = (body[0] << 8) | body[1];
+      var offset = 2 + topicLen;
+      if (body.length < offset) return;
+      var qos = (flags >> 1) & 0x03;
+      if (qos > 0) {
+        if (body.length < offset + 2) return;
+        var pidHi = body[offset], pidLo = body[offset + 1];
+        offset += 2;
+        if (qos === 1) sendBytes(new Uint8Array([0x40, 0x02, pidHi, pidLo])); // PUBACK
+        else if (qos === 2) sendBytes(new Uint8Array([0x50, 0x02, pidHi, pidLo])); // PUBREC
+      }
+      var text = new TextDecoder().decode(body.subarray(offset));
+      var d;
+      try { d = JSON.parse(text); } catch (e) { return; }
+      if (!d || typeof d !== 'object') return;
+      lastDataAt = Date.now();
+      render(d);
+      hideWarn();
+      dataEl.className = 'live';
+      setStatus('已收到數據，即時更新中（每 2 秒）', 'live');
+    }
+    // type 13 = PINGRESP，不需處理
+  }
+
+  function feedData(chunk) {
+    var merged = new Uint8Array(rxBuffer.length + chunk.length);
+    merged.set(rxBuffer, 0);
+    merged.set(chunk, rxBuffer.length);
+    rxBuffer = merged;
+    while (rxBuffer.length >= 2) {
+      // 解析 remaining length（變長整數，最多 4 bytes）
+      var remaining = 0, multiplier = 1, pos = 1, complete = false;
+      while (pos < rxBuffer.length && pos <= 4) {
+        var b = rxBuffer[pos++];
+        remaining += (b & 0x7f) * multiplier;
+        if ((b & 0x80) === 0) { complete = true; break; }
+        multiplier *= 128;
+      }
+      if (!complete) {
+        if (pos > 4) { if (currentFail) currentFail('雲端資料格式錯誤'); }
+        return; // 資料還沒收齊，等下一段
+      }
+      var total = pos + remaining;
+      if (rxBuffer.length < total) return; // 資料還沒收齊
+      var header = rxBuffer[0];
+      var body = rxBuffer.subarray(pos, total);
+      rxBuffer = rxBuffer.subarray(total);
+      handlePacket(header >> 4, header & 0x0f, body);
+      if (!active || !ws) return;
+    }
+  }
+
+  function scheduleReconnect(reason) {
+    if (!active) return;
+    cloudConnected = false;
+    clearConnTimers();
+    setStatus('連線失敗（' + reason + '），3 秒後自動重連…', 'bad');
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(function () {
+      reconnectTimer = null;
+      if (active) openConnection();
+    }, 3000);
+  }
+
+  function openConnection() {
+    generation++;
+    var gen = generation;
+    rxBuffer = new Uint8Array(0);
+    cloudConnected = false;
+    setStatus('連線中…', 'wait');
+    var socket;
+    try {
+      socket = new WebSocket('wss://broker.hivemq.com:8884/mqtt', 'mqtt');
+    } catch (e) {
+      scheduleReconnect('無法建立 WebSocket 連線');
+      return;
+    }
+    ws = socket;
+    socket.binaryType = 'arraybuffer';
+    var failed = false;
+    function fail(reason) {
+      if (failed || gen !== generation || !active) return;
+      failed = true;
+      try { socket.close(); } catch (e) {}
+      if (ws === socket) ws = null;
+      scheduleReconnect(reason);
+    }
+    currentFail = fail;
+    connectTimer = setTimeout(function () {
+      fail('連線逾時，10 秒內雲端沒有回應');
+    }, 10000);
+    socket.onopen = function () {
+      if (gen !== generation || !active) return;
+      var clientId = 'rc-view-' + Math.random().toString(16).slice(2, 10);
+      try { socket.send(buildConnect(clientId)); }
+      catch (e) { fail('送出連線請求失敗'); }
+    };
+    socket.onmessage = function (ev) {
+      if (gen !== generation || !active) return;
+      if (ev.data instanceof ArrayBuffer) {
+        feedData(new Uint8Array(ev.data));
+      } else if (ev.data && typeof ev.data.arrayBuffer === 'function') {
+        ev.data.arrayBuffer().then(function (buf) {
+          if (gen === generation && active) feedData(new Uint8Array(buf));
+        });
+      }
+    };
+    socket.onerror = function () {
+      fail('WebSocket 連線錯誤，請確認手機網路正常');
+    };
+    socket.onclose = function (ev) {
+      if (failed || gen !== generation || !active) return;
+      failed = true;
+      if (ws === socket) ws = null;
+      var reason = (cloudConnected ? '連線中斷，代碼 ' : 'WebSocket 已關閉，代碼 ') + ev.code;
+      if (ev.reason) reason += '：' + ev.reason;
+      scheduleReconnect(reason);
+    };
+  }
+
+  function teardown() {
+    generation++;
+    currentFail = null;
+    cloudConnected = false;
+    rxBuffer = new Uint8Array(0);
+    clearConnTimers();
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (ws) {
+      try { if (ws.readyState === 1) ws.send(new Uint8Array([0xe0, 0x00])); } catch (e) {}
+      try { ws.close(); } catch (e) {}
+      ws = null;
+    }
+  }
+
+  $('conn-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var code = tokenEl.value.trim();
+    if (!code) { setStatus('請先輸入遠端代碼', 'bad'); tokenEl.focus(); return; }
+    if (!passEl.value) { setStatus('請先輸入遠端查看密碼', 'bad'); passEl.focus(); return; }
+    teardown();
+    active = true;
+    lastDataAt = 0;
+    connectedAt = 0;
+    hideWarn();
+    dataEl.className = '';
+    updatedEl.textContent = '上次更新：--';
+    goBtn.textContent = '重新連線';
+    stopBtn.hidden = false;
+    savedCode = code;
+    savedPass = passEl.value;
+    topic = 'rc-superxx/' + savedCode + '-' + fnv1a(savedPass) + '/status';
+    // 送出後自動全部移除：欄位清空、密碼欄回到隱藏，避免畫面或截圖外露。
+    // 連線與自動重連只用上面的記憶體變數與 topic，不受欄位清空影響。
+    tokenEl.value = '';
+    passEl.value = '';
+    passEl.type = 'password';
+    var toggleBtn = $('toggle-pass');
+    toggleBtn.textContent = '顯示';
+    toggleBtn.setAttribute('aria-label', '顯示密碼');
+    openConnection();
+  });
+
+  stopBtn.addEventListener('click', function () {
+    active = false;
+    savedCode = '';
+    savedPass = '';
+    topic = '';
+    tokenEl.value = '';
+    passEl.value = '';
+    passEl.type = 'password';
+    var toggleBtn = $('toggle-pass');
+    toggleBtn.textContent = '顯示';
+    toggleBtn.setAttribute('aria-label', '顯示密碼');
+    teardown();
+    stopBtn.hidden = true;
+    goBtn.textContent = '連線查看';
+    hideWarn();
+    dataEl.className = lastDataAt ? 'stale' : '';
+    setStatus('已中斷連線', '');
+  });
+
+  setInterval(function () {
+    if (!active) return;
+    var now = Date.now();
+    if (lastDataAt) {
+      var ago = Math.floor((now - lastDataAt) / 1000);
+      var time = new Date(lastDataAt).toLocaleTimeString('zh-Hant', { hour12: false });
+      updatedEl.textContent = '上次更新：' + time + '（' + ago + ' 秒前）';
+    }
+    if (!cloudConnected) return;
+    var since = now - Math.max(connectedAt, lastDataAt);
+    if (since > 10000) {
+      dataEl.className = lastDataAt ? 'stale' : '';
+      showWarn('超過 10 秒沒新數據，遠端可能已關閉或密碼錯誤。請確認 ESP32 已開啟遠端查看、連上家中 WiFi，且代碼與密碼都正確。');
+      if (lastDataAt) setStatus('已收到數據，但數據已停止更新（超過 10 秒）', 'bad');
+    }
+  }, 1000);
+})();
+</script>
+</body>
+</html>
